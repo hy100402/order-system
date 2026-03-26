@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>订单交付计划管理系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/pocketbase@0.21.0/pocketbase.umd.min.js"></script>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f5f5f5;min-height:100vh}
+        .login-container{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%)}
+        .login-box{background:white;padding:40px;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,0.3);width:400px;max-width:90%}
+        .login-box h1{text-align:center;color:#333;margin-bottom:30px;font-size:24px}
+        .form-group{margin-bottom:20px}
+        .form-group label{display:block;margin-bottom:8px;color:#555;font-weight:500}
+        .form-group input,.form-group select,.form-group textarea{width:100%;padding:12px;border:1px solid #ddd;border-radius:6px;font-size:14px}
+        .form-group input:focus,.form-group select:focus,.form-group textarea:focus{outline:none;border-color:#667eea}
+        .btn{width:100%;padding:14px;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:white;border:none;border-radius:6px;font-size:16px;cursor:pointer;transition:transform 0.2s}
+        .btn:hover{transform:translateY(-2px)}
+        .btn-secondary{background:#6c757d}
+        .btn-danger{background:#dc3545}
+        .btn-sm{padding:8px 16px;font-size:14px;width:auto}
+        .alert{padding:12px;border-radius:6px;margin-bottom:20px}
+        .alert-error{background:#f8d7da;color:#721c24}
+        .alert-success{background:#d4edda;color:#155724}
+        .alert-info{background:#d1ecf1;color:#0c5460}
+        .navbar{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:white;padding:15px 30px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 2px 10px rgba(0,0,0,0.1)}
+        .navbar h2{font-size:20px}
+        .navbar .user-info{display:flex;align-items:center;gap:15px}
+        .navbar a{color:white;text-decoration:none;padding:8px 16px;border-radius:6px;transition:background 0.2s}
+        .navbar a:hover{background:rgba(255,255,255,0.2)}
+        .container{max-width:1400px;margin:20px auto;padding:0 20px}
+        .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px;margin-bottom:30px}
+        .stat-card{background:white;padding:25px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,0.05);text-align:center}
+        .stat-card h3{font-size:36px;color:#667eea;margin-bottom:5px}
+        .stat-card p{color:#666}
+        .orders-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(350px,1fr));gap:20px}
+        .order-card{background:white;border-radius:12px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,0.05);transition:transform 0.2s,box-shadow 0.2s;cursor:pointer}
+        .order-card:hover{transform:translateY(-5px);box-shadow:0 10px 30px rgba(0,0,0,0.1)}
+        .order-card h3{color:#333;margin-bottom:10px}
+        .order-card .meta{color:#666;font-size:14px;margin-bottom:8px}
+        .order-card .status{display:inline-block;padding:4px 12px;border-radius:20px;font-size:12px}
+        .status-ongoing{background:#fff3cd;color:#856404}
+        .status-completed{background:#d4edda;color:#155724}
+        .back-link{display:inline-flex;align-items:center;gap:5px;color:#667eea;text-decoration:none;margin-bottom:20px;font-size:14px}
+        .back-link:hover{text-decoration:underline}
+        .order-header{background:white;padding:25px;border-radius:12px;margin-bottom:20px;box-shadow:0 2px 10px rgba(0,0,0,0.05)}
+        .order-header h2{margin-bottom:15px}
+        .order-header .info-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px}
+        .order-header .info-item{display:flex;flex-direction:column}
+        .order-header .info-label{font-size:12px;color:#666;margin-bottom:4px}
+        .order-header .info-value{font-weight:500}
+        .steps-container{background:white;border-radius:12px;padding:25px;box-shadow:0 2px 10px rgba(0,0,0,0.05)}
+        .steps-container h3{margin-bottom:20px;color:#333}
+        .step-item{border:1px solid #e9ecef;border-radius:8px;padding:20px;margin-bottom:15px}
+        .step-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px;flex-wrap:wrap;gap:10px}
+        .step-title{display:flex;align-items:center;gap:10px}
+        .step-num{background:#667eea;color:white;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold}
+        .step-info{display:flex;gap:20px;flex-wrap:wrap;font-size:13px;color:#666}
+        .step-info span{display:flex;align-items:center;gap:5px}
+        .step-result-form{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+        .step-result-form input{padding:10px;border:1px solid #ddd;border-radius:6px;flex:1;min-width:200px}
+        .step-result-display{padding:10px;background:#f8f9fa;border-radius:6px}
+        .step-result-display .result-value{font-weight:500;color:#333}
+        .step-result-display .result-date{font-size:12px;color:#666;margin-top:5px}
+        .user-list{background:white;border-radius:12px;padding:25px;box-shadow:0 2px 10px rgba(0,0,0,0.05)}
+        .user-table{width:100%;border-collapse:collapse}
+        .user-table th,.user-table td{padding:15px;text-align:left;border-bottom:1px solid #e9ecef}
+        .user-table th{background:#f8f9fa;font-weight:600;color:#333}
+        .role-badge{padding:4px 12px;border-radius:20px;font-size:12px}
+        .role-admin{background:#e7f3ff;color:#0066cc}
+        .role-user{background:#f0f0f0;color:#666}
+        .modal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:1000;align-items:center;justify-content:center}
+        .modal.show{display:flex}
+        .modal-content{background:white;padding:30px;border-radius:12px;width:90%;max-width:500px;max-height:90vh;overflow-y:auto}
+        .modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+        .modal-header h3{font-size:18px}
+        .modal-close{background:none;border:none;font-size:24px;cursor:pointer;color:#666}
+        .hidden{display:none!important}
+        .loading{text-align:center;padding:40px;color:#666}
+        .empty-state{text-align:center;padding:60px 20px;color:#666}
+        .empty-state h3{margin-bottom:10px;color:#333}
+        .action-buttons{display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap}
+        .step-group-header{background:#f8f9fa;padding:10px 15px;border-radius:6px;margin:20px 0 10px 0;font-weight:600;color:#333}
+        .step-group-header:first-child{margin-top:0}
+        @media(max-width:768px){.navbar{padding:15px}.navbar h2{font-size:16px}.container{padding:0 15px}.stats{grid-template-columns:1fr 1fr}.orders-grid{grid-template-columns:1fr}.step-info{flex-direction:column;gap:5px}.user-table{font-size:13px}.user-table th,.user-table td{padding:10px 8px}}
+    </style>
+</head>
+<body>
+    <div id="loginPage" class="login-container">
+        <div class="login-box">
+            <h1>订单交付计划管理系统</h1>
+            <div id="loginAlert"></div>
+            <form id="loginForm">
+                <div class="form-group"><label>用户名</label><input type="text" id="loginUsername" required placeholder="请输入用户名"></div>
+                <div class="form-group"><label>密码</label><input type="password" id="loginPassword" required placeholder="请输入密码"></div>
+                <button type="submit" class="btn">登录</button>
+            </form>
+            <div style="text-align:center;margin-top:20px;"><a href="#" onclick="showRegister()" style="color:#667eea;">注册新账号</a></div>
+        </div>
+    </div>
+    <div id="registerPage" class="login-container hidden">
+        <div class="login-box">
+            <h1>注册账号</h1>
+            <div id="registerAlert"></div>
+            <form id="registerForm">
+                <div class="form-group"><label>用户名</label><input type="text" id="regUsername" required placeholder="请输入用户名"></div>
+                <div class="form-group"><label>真实姓名</label><input type="text" id="regName" required placeholder="请输入真实姓名"></div>
+                <div class="form-group"><label>密码</label><input type="password" id="regPassword" required placeholder="请输入密码(至少6位)"></div>
+                <div class="form-group"><label>确认密码</label><input type="password" id="regPassword2" required placeholder="请再次输入密码"></div>
+                <button type="submit" class="btn">注册</button>
+            </form>
+            <div style="text-align:center;margin-top:20px;"><a href="#" onclick="showLogin()" style="color:#667eea;">返回登录</a></div>
+        </div>
+    </div>
+    <div id="mainApp" class="hidden">
+        <nav class="navbar">
+            <h2>订单交付计划管理系统</h2>
+            <div class="user-info"><span id="currentUser"></span><a href="#" onclick="logout()">退出</a></div>
+        </nav>
+        <div id="dashboardPage" class="container">
+            <div class="action-buttons">
+                <button class="btn btn-sm" onclick="showCreateOrder()">+ 创建订单</button>
+                <button class="btn btn-sm btn-secondary" onclick="showUsers()">用户管理</button>
+                <button class="btn btn-sm" onclick="showChangePassword()">修改密码</button>
+            </div>
+            <div class="stats">
+                <div class="stat-card"><h3 id="totalOrders">0</h3><p>总订单数</p></div>
+                <div class="stat-card"><h3 id="ongoingOrders">0</h3><p>进行中</p></div>
+                <div class="stat-card"><h3 id="completedOrders">0</h3><p>已完成</p></div>
+            </div>
+            <h3 style="margin-bottom:20px;">订单列表</h3>
+            <div id="ordersGrid" class="orders-grid"><div class="loading">加载中</div></div>
+        </div>
+        <div id="orderDetailPage" class="container hidden">
+            <a href="#" class="back-link" onclick="showDashboard()">← 返回列表</a>
+            <div id="orderHeader" class="order-header"></div>
+            <div class="steps-container"><h3>交付步骤</h3><div id="stepsList"></div></div>
+        </div>
+        <div id="usersPage" class="container hidden">
+            <a href="#" class="back-link" onclick="showDashboard()">← 返回列表</a>
+            <div class="user-list"><h3>用户管理</h3><div id="usersList"></div></div>
+        </div>
+        <div id="changePasswordPage" class="container hidden">
+            <a href="#" class="back-link" onclick="showDashboard()">← 返回列表</a>
+            <div class="login-box" style="width:100%;max-width:400px;margin:0 auto;">
+                <h1>修改密码</h1>
+                <div id="passwordAlert"></div>
+                <form id="passwordForm">
+                    <div class="form-group"><label>原密码</label><input type="password" id="oldPassword" required></div>
+                    <div class="form-group"><label>新密码</label><input type="password" id="newPassword" required minlength="6"></div>
+                    <div class="form-group"><label>确认新密码</label><input type="password" id="confirmPassword" required></div>
+                    <button type="submit" class="btn">确认修改</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div id="createOrderModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header"><h3>创建新订单</h3><button class="modal-close" onclick="closeModal('createOrderModal')">&times;</button></div>
+            <div id="createOrderAlert"></div>
+            <form id="createOrderForm">
+                <div class="form-group"><label>订单名称 *</label><input type="text" id="orderName" required placeholder="例如：XXX客户订单"></div>
+                <div class="form-group"><label>需求申请编码</label><input type="text" id="orderCode" placeholder="例如：REQ-2024-001"></div>
+                <div class="form-group"><label>产品名称</label><input type="text" id="productName" placeholder="产品名称"></div>
+                <div class="form-group"><label>数量</label><input type="number" id="quantity" placeholder="数量"></div>
+                <div class="form-group"><label>交货时间要求</label><input type="date" id="deliveryDate"></div>
+                <div class="form-group"><label>产品类型</label><select id="productType"><option value="内包">内包</option><option value="外包">外包</option><option value="原料">原料</option><option value="综合">综合</option></select></div>
+                <button type="submit" class="btn">创建订单</button>
+            </form>
+        </div>
+    </div>
+    <div id="editStepModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header"><h3>编辑步骤</h3><button class="modal-close" onclick="closeModal('editStepModal')">&times;</button></div>
+            <form id="editStepForm">
+                <input type="hidden" id="editStepId">
+                <div class="form-group"><label>步骤名称</label><input type="text" id="editStepName" required></div>
+                <div class="form-group"><label>描述</label><textarea id="editDescription" rows="2"></textarea></div>
+                <div class="form-group"><label>工作日</label><input type="number" id="editWorkday" min="1"></div>
+                <div class="form-group"><label>串并联</label><select id="editSerialParallel"><option value="串">串</option><option value="并">并</option></select></div>
+                <div class="form-group"><label>部门</label><input type="text" id="editDepartment"></div>
+                <div class="form-group"><label>对接人</label><input type="text" id="editHandler"></div>
+                <div class="form-group"><label>输出结果</label><input type="text" id="editOutputResult"></div>
+                <div class="form-group"><label>备注</label><textarea id="editRemark" rows="2"></textarea></div>
+                <button type="submit" class="btn">保存</button>
+            </form>
+        </div>
+    </div>
+    <script>
+        // PocketBase配置 - 运行时自动检测地址
+        const PB_URL = window.location.origin;
+        let pb = null;
+        let currentUser = null;
+
+        function initPocketBase() {
+            pb = new PocketBase(PB_URL);
+            checkAuth();
+        }
+
+        async function checkAuth() {
+            try {
+                pb.authStore.loadFromCookie(document.cookie);
+                if (pb.authStore.isValid && pb.authStore.model) {
+                    currentUser = pb.authStore.model;
+                    document.getElementById('currentUser').textContent = `${currentUser.name || currentUser.username} (${currentUser.role === 'admin' ? '管理员' : '用户'})`;
+                    showMainApp();
+                }
+            } catch (e) {
+                console.log('No saved auth');
+            }
+        }
+
+        function showAlert(id, msg, type) {
+            const el = document.getElementById(id);
+            el.innerHTML = `<div class="alert alert-${type}">${msg}</div>`;
+            setTimeout(() => el.innerHTML = '', 3000);
+        }
+
+        // 登录
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('loginUsername').value;
+            const password = document.getElementById('loginPassword').value;
+            try {
+                const authData = await pb.collection('users').authWithPassword(username, password);
+                currentUser = authData.record;
+                document.getElementById('currentUser').textContent = `${currentUser.name || currentUser.username} (${currentUser.role === 'admin' ? '管理员' : '用户'})`;
+                showMainApp();
+            } catch (e) {
+                showAlert('loginAlert', '用户名或密码错误', 'error');
+            }
+        });
+
+        function showRegister() {
+            document.getElementById('loginPage').classList.add('hidden');
+            document.getElementById('registerPage').classList.remove('hidden');
+        }
+
+        function showLogin() {
+            document.getElementById('registerPage').classList.add('hidden');
+            document.getElementById('loginPage').classList.remove('hidden');
+        }
+
+        // 注册
+        document.getElementById('registerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('regUsername').value;
+            const name = document.getElementById('regName').value;
+            const password = document.getElementById('regPassword').value;
+            const password2 = document.getElementById('regPassword2').value;
+            
+            if (password !== password2) {
+                showAlert('registerAlert', '两次密码不一致', 'error');
+                return;
+            }
+            try {
+                await pb.collection('users').create({
+                    username: username,
+                    name: name,
+                    password: password,
+                    passwordConfirm: password,
+                    role: 'user'
+                });
+                showAlert('registerAlert', '注册成功，请登录', 'success');
+                setTimeout(showLogin, 1000);
+            } catch (e) {
+                showAlert('registerAlert', '注册失败: ' + (e.message || '用户名可能已存在'), 'error');
+            }
+        });
+
+        async function logout() {
+            pb.authStore.clear();
+            currentUser = null;
+            document.getElementById('mainApp').classList.add('hidden');
+            document.getElementById('loginPage').classList.remove('hidden');
+        }
+
+        function showMainApp() {
+            document.getElementById('loginPage').classList.add('hidden');
+            document.getElementById('registerPage').classList.add('hidden');
+            document.getElementById('mainApp').classList.remove('hidden');
+            showDashboard();
+        }
+
+        async function showDashboard() {
+            document.getElementById('dashboardPage').classList.remove('hidden');
+            document.getElementById('orderDetailPage').classList.add('hidden');
+            document.getElementById('usersPage').classList.add('hidden');
+            document.getElementById('changePasswordPage').classList.add('hidden');
+            await loadOrders();
+        }
+
+        async function loadOrders() {
+            try {
+                const result = await pb.collection('orders').getFullList({ sort: '-created' });
+                document.getElementById('totalOrders').textContent = result.length;
+                document.getElementById('ongoingOrders').textContent = result.filter(o => o.status === '进行中').length;
+                document.getElementById('completedOrders').textContent = result.filter(o => o.status === '已完成').length;
+                
+                if (result.length === 0) {
+                    document.getElementById('ordersGrid').innerHTML = '<div class="empty-state"><h3>暂无订单</h3><p>点击"创建订单"按钮添加新订单</p></div>';
+                    return;
+                }
+                
+                const isAdmin = currentUser.role === 'admin';
+                document.getElementById('ordersGrid').innerHTML = result.map(o => `
+                    <div class="order-card" onclick="viewOrder('${o.id}')">
+                        <h3>${o.order_name}</h3>
+                        <div class="meta">编码: ${o.order_code || '-'}</div>
+                        <div class="meta">产品: ${o.product_name || '-'}</div>
+                        <div class="meta">数量: ${o.quantity || '-'} | 类型: ${o.product_type || '-'}</div>
+                        <div class="meta">交货: ${o.delivery_date || '-'}</div>
+                        <span class="status ${o.status === '已完成' ? 'status-completed' : 'status-ongoing'}">${o.status}</span>
+                        ${isAdmin ? '<button class="btn btn-sm btn-danger" style="margin-left:10px" onclick="event.stopPropagation();deleteOrder(\'' + o.id + '\')">删除</button>' : ''}
+                    </div>
+                `).join('');
+            } catch (e) {
+                document.getElementById('ordersGrid').innerHTML = '<div class="empty-state"><h3>加载失败</h3><p>请确保PocketBase服务正在运行</p></div>';
+            }
+        }
+
+        async function viewOrder(id) {
+            document.getElementById('dashboardPage').classList.add('hidden');
+            document.getElementById('orderDetailPage').classList.remove('hidden');
+            
+            try {
+                const order = await pb.collection('orders').getOne(id);
+                const isAdmin = currentUser.role === 'admin';
+                document.getElementById('orderHeader').innerHTML = `
+                    <div style="display:flex;justify-content:space-between;align-items:start;">
+                        <h2>${order.order_name}</h2>
+                        ${isAdmin ? `<select onchange="updateOrderStatus('${id}',this.value)" style="padding:8px;border-radius:6px;">
+                            <option value="进行中" ${order.status === '进行中' ? 'selected' : ''}>进行中</option>
+                            <option value="已完成" ${order.status === '已完成' ? 'selected' : ''}>已完成</option>
+                        </select>` : `<span class="status ${order.status === '已完成' ? 'status-completed' : 'status-ongoing'}">${order.status}</span>`}
+                    </div>
+                    <div class="info-grid">
+                        <div class="info-item"><span class="info-label">需求申请编码</span><span class="info-value">${order.order_code || '-'}</span></div>
+                        <div class="info-item"><span class="info-label">产品名称</span><span class="info-value">${order.product_name || '-'}</span></div>
+                        <div class="info-item"><span class="info-label">数量</span><span class="info-value">${order.quantity || '-'}</span></div>
+                        <div class="info-item"><span class="info-label">产品类型</span><span class="info-value">${order.product_type || '-'}</span></div>
+                        <div class="info-item"><span class="info-label">交货时间</span><span class="info-value">${order.delivery_date || '-'}</span></div>
+                        <div class="info-item"><span class="info-label">创建时间</span><span class="info-value">${new Date(order.created).toLocaleDateString()}</span></div>
+                    </div>
+                `;
+                await loadSteps(id);
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function updateOrderStatus(id, status) {
+            await pb.collection('orders').update(id, { status: status });
+        }
+
+        async function loadSteps(orderId) {
+            try {
+                const steps = await pb.collection('steps').getFullList({
+                    filter: `order_id = "${orderId}"`,
+                    sort: 'step_num'
+                });
+                
+                const userName = currentUser.name || currentUser.username;
+                const isAdmin = currentUser.role === 'admin';
+                const grouped = {};
+                steps.forEach(s => {
+                    if (!grouped[s.step_num]) grouped[s.step_num] = [];
+                    grouped[s.step_num].push(s);
+                });
+
+                let html = '';
+                for (const [num, group] of Object.entries(grouped)) {
+                    html += `<div class="step-group-header">步骤 ${num}</div>`;
+                    group.forEach(step => {
+                        const canEdit = isAdmin || step.handler === userName;
+                        html += `
+                            <div class="step-item">
+                                <div class="step-header">
+                                    <div class="step-title">
+                                        <span class="step-num">${step.step_num}</span>
+                                        <strong>${step.step_name}</strong>
+                                        ${step.content ? `<span style="color:#666;font-size:12px;">(${step.content})</span>` : ''}
+                                    </div>
+                                    ${isAdmin ? `<button class="btn btn-sm btn-secondary" onclick="editStep('${step.id}')">编辑</button>` : ''}
+                                </div>
+                                <div class="step-info">
+                                    <span>📋 描述: ${step.description || '-'}</span>
+                                    <span>⏱️ 工作日: ${step.workday || 1}天</span>
+                                    <span>🔗 ${step.serial_parallel || '串'}</span>
+                                    <span>🏢 部门: ${step.department || '-'}</span>
+                                    <span>👤 对接人: ${step.handler || '-'}</span>
+                                    <span>📤 输出: ${step.output_result || '-'}</span>
+                                </div>
+                                <div style="margin-top:15px;">
+                                    <label style="font-size:13px;color:#666;margin-bottom:8px;display:block;">填写结果:</label>
+                                    ${canEdit ? `
+                                        <div class="step-result-form">
+                                            <input type="text" id="result_${step.id}" value="${step.result || ''}" placeholder="请填写结果">
+                                            <button class="btn btn-sm" onclick="saveStepResult('${step.id}')">保存</button>
+                                        </div>
+                                    ` : `
+                                        <div class="step-result-display">
+                                            <div class="result-value">${step.result || '未填写'}</div>
+                                            ${step.result_date ? `<div class="result-date">填写时间: ${new Date(step.result_date).toLocaleString()}</div>` : ''}
+                                        </div>
+                                    `}
+                                </div>
+                                ${step.remark ? `<div style="margin-top:10px;font-size:13px;color:#666;"><strong>备注:</strong> ${step.remark}</div>` : ''}
+                            </div>
+                        `;
+                    });
+                }
+                document.getElementById('stepsList').innerHTML = html || '<div class="empty-state">暂无步骤数据</div>';
+            } catch (e) {
+                document.getElementById('stepsList').innerHTML = '<div class="empty-state">加载步骤失败</div>';
+            }
+        }
+
+        async function saveStepResult(stepId) {
+            const result = document.getElementById('result_' + stepId).value;
+            await pb.collection('steps').update(stepId, { result: result, result_date: new Date().toISOString() });
+            alert('保存成功');
+        }
+
+        async function editStep(stepId) {
+            const step = await pb.collection('steps').getOne(stepId);
+            document.getElementById('editStepId').value = step.id;
+            document.getElementById('editStepName').value = step.step_name;
+            document.getElementById('editDescription').value = step.description || '';
+            document.getElementById('editWorkday').value = step.workday || 1;
+            document.getElementById('editSerialParallel').value = step.serial_parallel || '串';
+            document.getElementById('editDepartment').value = step.department || '';
+            document.getElementById('editHandler').value = step.handler || '';
+            document.getElementById('editOutputResult').value = step.output_result || '';
+            document.getElementById('editRemark').value = step.remark || '';
+            document.getElementById('editStepModal').classList.add('show');
+        }
+
+        document.getElementById('editStepForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('editStepId').value;
+            await pb.collection('steps').update(id, {
+                step_name: document.getElementById('editStepName').value,
+                description: document.getElementById('editDescription').value,
+                workday: document.getElementById('editWorkday').value,
+                serial_parallel: document.getElementById('editSerialParallel').value,
+                department: document.getElementById('editDepartment').value,
+                handler: document.getElementById('editHandler').value,
+                output_result: document.getElementById('editOutputResult').value,
+                remark: document.getElementById('editRemark').value
+            });
+            closeModal('editStepModal');
+            const step = await pb.collection('steps').getOne(id);
+            viewOrder(step.order_id);
+        });
+
+        async function deleteOrder(orderId) {
+            if (!confirm('确定要删除这个订单吗？')) return;
+            await pb.collection('steps').getFullList({ filter: `order_id = "${orderId}"` }).then(steps => {
+                return Promise.all(steps.map(s => pb.collection('steps').delete(s.id)));
+            });
+            await pb.collection('orders').delete(orderId);
+            await loadOrders();
+        }
+
+        function showCreateOrder() {
+            document.getElementById('createOrderForm').reset();
+            document.getElementById('createOrderModal').classList.add('show');
+        }
+
+        document.getElementById('createOrderForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                const order = await pb.collection('orders').create({
+                    order_name: document.getElementById('orderName').value,
+                    order_code: document.getElementById('orderCode').value,
+                    product_name: document.getElementById('productName').value,
+                    quantity: parseInt(document.getElementById('quantity').value) || 0,
+                    delivery_date: document.getElementById('deliveryDate').value,
+                    product_type: document.getElementById('productType').value,
+                    status: '进行中'
+                });
+
+                const defaultSteps = [
+                    [1,'需求订单下单','需求部门下单（市场部/销售支持部）','',1,'并','市场部','青于蓝','需求单'],
+                    [2,'试饮品下单','需求部门确认试饮品数量','',1,'串','市场部','青于蓝','需求单'],
+                    [3,'文件确认','市场部确认改版和新品文件','',1,'串','市场部','青于蓝','供应商返稿确认'],
+                    [4,'配方确认','技术部确认配方','',1,'串','工艺质量部-工艺','寸锡洪','寻源申请/配方下单'],
+                    [5,'订单分解','根据订单下单采购申请','',1,'串','销售支持部-跟单','张映红','采购申请单'],
+                    [6,'包材寻源及合同-内包','供应链中心根据采购申请寻源和合同确认','内包',5,'并','供应链中心','杨涵以晨','内包到货时间'],
+                    [6,'包材寻源及合同-外包','供应链中心根据采购申请寻源和合同确认','外包',5,'并','供应链中心','杨涵以晨','外包到货时间'],
+                    [7,'茶叶寻源合同','采购根据配方情况寻源','',5,'串','供应链中心','杨涵以晨','原料到货时间'],
+                    [8,'到货跟进-内包','跟进到货情况','内包',1,'并','采购部-执行','韩华杰','订单号'],
+                    [8,'到货跟进-外包','跟进到货情况','外包',1,'并','采购部-执行','韩华杰','订单号'],
+                    [8,'到货跟进-原料','跟进到货情况','原料',1,'并','采购部-执行','韩华杰','订单号'],
+                    [9,'入库检验-内包','质量部门检验','内包',1,'并','工艺质量部-质量','马少祥','质量放行'],
+                    [9,'入库检验-外包','质量部门检验','外包',1,'并','工艺质量部-质量','马少祥','质量放行'],
+                    [9,'入库检验-原料','质量部门检验','原料',1,'并','工艺质量部-质量','马少祥','质量放行'],
+                    [10,'仓库入库-内包','仓库办理入库','内包',1,'并','销售支持部-物流','李春义','入库'],
+                    [10,'仓库入库-外包','仓库办理入库','外包',1,'并','销售支持部-物流','李福明','入库'],
+                    [10,'仓库入库-原料','仓库办理入库','原料',1,'并','销售支持部-物流','李福明','入库'],
+                    [11,'生产领料-内包','生产部门领料','内包',1,'串','销售支持部-生产','展远波','领料单'],
+                    [11,'生产领料-外包','生产部门领料','外包',1,'串','销售支持部-生产','展远波','领料单'],
+                    [11,'生产领料-原料','生产部门领料','原料',1,'串','销售支持部-生产','展远波','领料单'],
+                    [12,'生产交付','生产完成交付','',1,'串','销售支持部-生产','段锐','入库时间'],
+                    [13,'成品入库','成品入库登记','',1,'串','销售支持部-物流','郑葵','入库单号'],
+                    [14,'物流发货','物流部门发货','',1,'串','销售支持部-物流','李福明','物流单号'],
+                    [15,'签收确认','客户签收确认','',1,'串','销售支持部-下单','袁丽仙','确认签收']
+                ];
+
+                await Promise.all(defaultSteps.map(s => pb.collection('steps').create({
+                    order_id: order.id,
+                    step_num: s[0],
+                    step_name: s[1],
+                    description: s[2],
+                    content: s[3],
+                    workday: s[4],
+                    serial_parallel: s[5],
+                    department: s[6],
+                    handler: s[7],
+                    output_result: s[8]
+                })));
+
+                closeModal('createOrderModal');
+                viewOrder(order.id);
+            } catch (e) {
+                showAlert('createOrderAlert', '创建失败', 'error');
+            }
+        });
+
+        async function showUsers() {
+            if (currentUser.role !== 'admin') {
+                alert('只有管理员可以访问用户管理');
+                return;
+            }
+            document.getElementById('dashboardPage').classList.add('hidden');
+            document.getElementById('usersPage').classList.remove('hidden');
+            const users = await pb.collection('users').getFullList();
+            document.getElementById('usersList').innerHTML = `
+                <table class="user-table">
+                    <thead><tr><th>用户名</th><th>姓名</th><th>角色</th><th>操作</th></tr></thead>
+                    <tbody>
+                        ${users.map(u => `
+                            <tr>
+                                <td>${u.username}</td>
+                                <td>${u.name || '-'}</td>
+                                <td><span class="role-badge ${u.role === 'admin' ? 'role-admin' : 'role-user'}">${u.role === 'admin' ? '管理员' : '用户'}</span></td>
+                                <td>${u.id !== currentUser.id ? `<button class="btn btn-sm btn-danger" onclick="deleteUser('${u.id}')">删除</button>` : ''}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        async function deleteUser(userId) {
+            if (!confirm('确定要删除这个用户吗？')) return;
+            await pb.collection('users').delete(userId);
+            showUsers();
+        }
+
+        function showChangePassword() {
+            document.getElementById('dashboardPage').classList.add('hidden');
+            document.getElementById('changePasswordPage').classList.remove('hidden');
+            document.getElementById('passwordForm').reset();
+        }
+
+        document.getElementById('passwordForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const oldPassword = document.getElementById('oldPassword').value;
+            const newPassword = document.getElementById('newPassword').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+            
+            if (newPassword !== confirmPassword) {
+                showAlert('passwordAlert', '两次新密码不一致', 'error');
+                return;
+            }
+            try {
+                await pb.collection('users').update(currentUser.id, {
+                    password: newPassword,
+                    passwordConfirm: newPassword,
+                    oldPassword: oldPassword
+                });
+                showAlert('passwordAlert', '密码修改成功', 'success');
+                setTimeout(() => showDashboard(), 1500);
+            } catch (e) {
+                showAlert('passwordAlert', '修改失败: 原密码可能不正确', 'error');
+            }
+        });
+
+        function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+        document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', (e) => { if (e.target === m) m.classList.remove('show'); }));
+
+        initPocketBase();
+    </script>
+</body>
+</html>
